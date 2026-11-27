@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Plate Log</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Plate Log">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F1F3EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E110F" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Plate Log app page. Layout: one-column phone app. Sticky header (Day / Month), a day timeline with a kitchen-closes line or a month grid of photos, and a camera-shutter bar fixed at the bottom. */
+:root{
+  --bg:#F1F3EF; --surface:#FFFFFF; --ink:#141915; --muted:#636C63; --line:#DADFD6; --chip:#E6EAE3;
+  --accent:#2F55E4; --shutter:#141915;
+  --good:#1F8A53; --ok:#C2850C; --poor:#C8412F; --late:#B4461E; --late-bg:#FAEBE3;
+  --pill-ink:#FFFFFF; --on-photo:#FFFFFF; --scrim:rgba(10,12,10,.55); --veil:rgba(10,12,10,.42);
+  --font-display:"Bricolage Grotesque","Inter",system-ui,-apple-system,sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0E110F; --surface:#181C19; --ink:#E8ECE6; --muted:#939C92; --line:#2A302B; --chip:#222723;
+  --accent:#87A0FF; --shutter:#E8ECE6;
+  --good:#4BC284; --ok:#E3AE3C; --poor:#F0705D; --late:#F28B5E; --late-bg:#2B1D16;
+  --pill-ink:#0E110F; --scrim:rgba(0,0,0,.6); --veil:rgba(0,0,0,.6);
+  color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+img{max-width:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:disabled{cursor:default;opacity:.4}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 150px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:10px 8px;display:flex;align-items:center;gap:10px}
+.brand{font-family:var(--font-display);font-weight:700;font-size:19px;letter-spacing:-.01em;margin:0;flex:1;min-width:0}
+.seg{display:inline-flex;background:var(--chip);border-radius:999px;padding:3px}
+.seg button{padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px var(--line)}
+.icon-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--chip);color:var(--ink);flex:none}
+.icon-btn svg{width:18px;height:18px}
+.banner{background:var(--chip);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);margin-top:6px}
+.datebar{display:flex;align-items:center;gap:12px;margin-top:8px}
+.datebar .mid{flex:1;min-width:0}
+.day-title{font-family:var(--font-display);font-weight:700;font-size:32px;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+.day-sub{color:var(--muted);font-size:13px;margin-top:2px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:14px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 7px;border-radius:12px}
+.wd .l{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.wd .n{font-family:var(--font-mono);font-size:15px;font-variant-numeric:tabular-nums}
+.wd .dots{display:flex;gap:2px;height:5px}
+.wd .dots i{width:4px;height:4px;border-radius:50%;background:var(--muted)}
+.wd.today .n{color:var(--accent);font-weight:600}
+.wd.sel{background:var(--ink);color:var(--bg)}
+.wd.sel .l,.wd.sel .n{color:var(--bg)}
+.wd.sel .dots i{background:var(--bg)}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.stat{padding:10px 10px 9px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.stat+.stat{border-left:1px solid var(--line)}
+.stat b{font-family:var(--font-mono);font-weight:600;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat b small{font-size:11px;color:var(--muted)}
+.stat span{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stat.late b{color:var(--late)}
+.flags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--muted)}
+.chip.late{background:var(--late-bg);color:var(--late)}
+.timeline{list-style:none;margin:18px 0 0;padding:0}
+.entry{display:grid;grid-template-columns:46px 14px minmax(0,1fr);column-gap:8px}
+.entry .t{font-family:var(--font-mono);font-size:13px;text-align:right;padding-top:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.entry .t small{font-size:11px;color:var(--muted)}
+.rail{position:relative}
+.rail::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:var(--line)}
+.rail::after{content:"";position:absolute;left:1px;top:13px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--ink)}
+.timeline>li:first-child .rail::before{top:14px}
+.timeline>li:last-child .rail::before{bottom:auto;height:14px}
+.entry.late .rail::after{border-color:var(--late)}
+.entry.late .t{color:var(--late)}
+.card{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:8px;margin-bottom:12px;cursor:pointer;text-align:left;width:100%}
+.card img{width:84px;height:84px;border-radius:11px;object-fit:cover;background:var(--chip);display:block}
+.tile{width:84px;height:84px;border-radius:11px;background:var(--chip);color:var(--muted);display:grid;place-items:center}
+.tile svg{width:26px;height:26px}
+.said{font-size:13px;color:var(--muted);line-height:1.35;font-style:italic}
+.basis{margin:10px 0 0;font-size:13px;color:var(--muted);line-height:1.4}
+.srcs{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.srcs a{color:var(--accent);text-decoration:none;overflow-wrap:anywhere}
+.waiting{font-size:13px;color:var(--muted)}
+.catchup{display:flex;justify-content:center;margin-top:2px}
+.empty .btn{margin-top:12px}
+textarea.dtext{min-height:128px}
+.to-today{margin-top:2px}
+.cb{min-width:0;padding-top:2px;display:flex;flex-direction:column;gap:3px}
+.ctop{display:flex;align-items:flex-start;gap:8px}
+.name{font-family:var(--font-display);font-weight:500;font-size:17px;line-height:1.2;flex:1;min-width:0;overflow-wrap:anywhere}
+.name.muted{color:var(--muted);font-family:var(--font-body);font-size:14px}
+.macros{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cnote{font-size:13px;color:var(--muted);line-height:1.35}
+.cnote.mine{color:var(--ink)}
+.pill{flex:none;font-family:var(--font-mono);font-weight:600;font-size:12.5px;min-width:26px;height:22px;padding:0 7px;border-radius:999px;display:inline-grid;place-items:center;color:var(--pill-ink)}
+.s-good{background:var(--good)} .s-ok{background:var(--ok)} .s-poor{background:var(--poor)}
+.pulse{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.cut .t{color:var(--late)}
+.cut .rail::after{left:0;top:17px;width:14px;height:2px;border:0;border-radius:0;background:var(--late)}
+.cut .cutlab{padding-top:9px;padding-bottom:14px;display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--late)}
+.cut .cutlab::after{content:"";flex:1;border-top:1.5px dashed var(--late);opacity:.55}
+.empty{margin-top:24px;padding:22px 18px;border:1.5px dashed var(--line);border-radius:16px;color:var(--muted);text-align:center;font-size:14px}
+.empty b{display:block;color:var(--ink);font-family:var(--font-display);font-size:18px;font-weight:500;margin-bottom:4px}
+.report{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.rhead{display:flex;gap:14px;align-items:center}
+.ring{--p:0;--c:var(--muted);flex:none;width:58px;height:58px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--chip) 0);display:grid;place-items:center}
+.ring span{width:46px;height:46px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-family:var(--font-mono);font-weight:600;font-size:19px}
+.eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.headline{margin:2px 0 0;font-family:var(--font-display);font-size:18px;line-height:1.25;font-weight:500;text-wrap:balance}
+.rlist{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.rlist li{position:relative;padding-left:16px;font-size:14px}
+.rlist li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.rlist.good li::before{background:var(--good)}
+.rlist.watch li::before{background:var(--ok)}
+.next{background:var(--chip);border-radius:12px;padding:10px 12px}
+.next p{margin:2px 0 0;font-size:14px}
+.rfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.cta{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.cta p{margin:0;font-size:14px;color:var(--muted);flex:1;min-width:180px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:12px;font-weight:600;font-size:14px;white-space:nowrap}
+a.btn{text-decoration:none}
+.btn.primary{background:var(--ink);color:var(--bg)}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn.small{padding:6px 10px;font-size:12.5px;border-radius:10px;align-self:flex-start}
+.btn.danger{color:var(--poor);border:1px solid var(--line)}
+.btn.link{padding:4px 0;color:var(--accent);font-weight:500;font-size:13px}
+.mhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:16px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}
+.cell{position:relative;aspect-ratio:1/1;max-width:100%;border-radius:10px;overflow:hidden;background:var(--surface);border:1px solid var(--line);display:block}
+.cell.out{opacity:.38}
+.cell.future{background:transparent}
+.cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cell.has::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,var(--veil),transparent 45%,transparent 60%,var(--veil))}
+.cell .dn{position:absolute;top:3px;left:5px;z-index:1;font-family:var(--font-mono);font-size:11.5px;font-variant-numeric:tabular-nums}
+.cell.has .dn,.cell.has .cnt{color:var(--on-photo)}
+.cell.today .dn{color:var(--accent);font-weight:600}
+.cell.has.today .dn{color:var(--on-photo);text-decoration:underline;text-underline-offset:2px}
+.cell .cnt{position:absolute;right:5px;bottom:6px;z-index:1;font-family:var(--font-mono);font-size:10.5px}
+.cell .sb{position:absolute;left:0;right:0;bottom:0;height:4px;z-index:1}
+.cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:middle}
+h2.sec{font-family:var(--font-display);font-weight:700;font-size:20px;margin:26px 0 8px;letter-spacing:-.01em}
+.weeks{display:flex;flex-direction:column;gap:8px}
+.wk{background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.wkrow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;text-align:left}
+.wkrow .wl{flex:1;min-width:0}
+.wkrow b{font-family:var(--font-display);font-weight:500;font-size:16px;display:block}
+.wkrow small{font-family:var(--font-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wk .report{margin:0 10px 10px;border:0;background:var(--bg)}
+.wk .report .ring span{background:var(--bg)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(to top,var(--bg) 62%,transparent);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:22px calc(12px + env(safe-area-inset-bottom,0px))}
+.bar-in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.side{justify-self:start;background:var(--chip);padding:9px 14px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer}
+.side.r{justify-self:end}
+.shutter{width:74px;height:74px;border-radius:50%;border:4px solid var(--shutter);display:grid;place-items:center;cursor:pointer;background:var(--bg);transition:transform .12s}
+.shutter span{width:56px;height:56px;border-radius:50%;background:var(--shutter)}
+.shutter:active{transform:scale(.93)}
+.shutter:focus-within,.side:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--scrim);display:flex;align-items:flex-end}
+.sheet-in{width:100%;max-width:560px;margin:0 auto;background:var(--surface);border-radius:22px 22px 0 0;max-height:92%;overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.sheet-img{display:block;width:100%;max-height:46vh;object-fit:cover;background:var(--chip)}
+.sb-pad{padding:16px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px}
+.sheet h3{margin:0;font-family:var(--font-display);font-weight:700;font-size:22px;line-height:1.15}
+.items{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
+.mac{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);border-radius:12px}
+.mac div{padding:8px 6px;text-align:center}
+.mac div+div{border-left:1px solid var(--line)}
+.mac b{display:block;font-family:var(--font-mono);font-size:15px;font-variant-numeric:tabular-nums}
+.mac span{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label,.field .lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.field input,.field textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+.field textarea{min-height:76px;resize:vertical}
+.field select,.linkbox{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+.intro{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.intro b{font-family:var(--font-display);font-weight:500;font-size:17px}
+.intro p{margin:0;font-size:14px;color:var(--muted)}
+.field .hint{font-size:12.5px;color:var(--muted)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.actions .grow{flex:1}
+.kv{font-size:13px;color:var(--muted)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:13.5px;max-width:calc(100% - 32px);text-align:center;box-shadow:0 6px 20px var(--veil)}
+@media (prefers-reduced-motion: reduce){.pulse{animation:none}.shutter{transition:none}}
+@media (max-width:370px){.day-title{font-size:27px}.stat b{font-size:14px}.card{grid-template-columns:72px minmax(0,1fr)}.card img,.tile{width:72px;height:72px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 class="brand">Plate Log</h1>
+    <div class="seg" role="tablist" aria-label="View">
+      <button id="tabDay" role="tab" class="on" aria-selected="true">Day</button>
+      <button id="tabMonth" role="tab" aria-selected="false">Month</button>
+    </div>
+    <button id="gear" class="icon-btn" aria-label="Goals and settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+    </button>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+
+  <main id="viewDay">
+    <div id="intro"></div>
+    <div class="datebar">
+      <button id="prevDay" class="icon-btn" aria-label="Previous day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="mid"><div id="dayTitle" class="day-title">Today</div><div id="daySub" class="day-sub"></div><button id="toToday" class="btn link to-today" hidden>Back to today</button></div>
+      <button id="nextDay" class="icon-btn" aria-label="Next day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div id="week" class="week"></div>
+    <div id="summary"></div>
+    <ol id="timeline" class="timeline"></ol>
+    <div id="dayEmpty"></div>
+    <section id="dayReport"></section>
+  </main>
+
+  <main id="viewMonth" hidden>
+    <div class="datebar">
+      <button id="prevMonth" class="icon-btn" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="mid"><div id="monthTitle" class="day-title"></div><div id="monthSub" class="day-sub"></div></div>
+      <button id="nextMonth" class="icon-btn" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="mhead"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    <div id="cal" class="cal"></div>
+    <div class="legend"><span><i style="background:var(--good)"></i>7–10</span><span><i style="background:var(--ok)"></i>5–6</span><span><i style="background:var(--poor)"></i>1–4</span><span>Bar = day score</span></div>
+    <h2 class="sec">Weeks</h2>
+    <div id="weeks" class="weeks"></div>
+  </main>
+</div>
+
+<nav class="bar" aria-label="Log food">
+  <div class="bar-in">
+    <label class="side" for="lib">Library</label>
+    <label id="snap" class="shutter" for="cam" aria-label="Take a photo of what you're eating"><span></span></label>
+    <button id="describeBtn" class="side r">Describe</button>
+  </div>
+</nav>
+<input id="cam" class="vh" type="file" accept="image/*" capture="environment" tabindex="-1">
+<input id="lib" class="vh" type="file" accept="image/*" multiple tabindex="-1">
+
+<div id="sheet" class="sheet" hidden><div id="sheetIn" class="sheet-in" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const BASE = location.pathname.replace(/[^/]*$/, "");
+  const DAY_START_MIN = 240; // a food day runs 4:00 am to 3:59 am
+
+  const S = {
+    view: "day", day: null, month: null, followToday: true,
+    meals: new Map(), reports: new Map(), pending: new Map(),
+    settings: { goals: "", context: "", cutoff: "20:00", tz: "", model: "" }, models: [], settingsLoaded: false, introHidden: false,
+    range: null, loaded: false, loadSeq: 0, openWeek: null, sheet: null,
+    busy: new Set(), seenEstimating: new Map(), pollTimer: null
+  };
+
+  async function api(path, opts = {}) {
+    const r = await fetch(BASE + path, Object.assign({ cache: "no-store" }, opts));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || "HTTP " + r.status); e.status = r.status; e.body = j; throw e; }
+    return j;
+  }
+  const photo = (size, id) => BASE + "photo/" + size + "/" + id + ".jpg";
+
+  /* ---------- dates ---------- */
+  const pad = (n) => String(n).padStart(2, "0");
+  const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fromKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
+  const foodDay = (ts) => keyOf(new Date(ts - DAY_START_MIN * 60000));
+  const nowDay = () => foodDay(Date.now());
+  const weekStart = (k) => { const d = fromKey(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return keyOf(d); };
+  const monthOf = (k) => k.slice(0, 7);
+  const addMonths = (mk, n) => { const [y, m] = mk.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  const gridRange = (mk) => { const [y, m] = mk.split("-").map(Number); return [weekStart(keyOf(new Date(y, m - 1, 1))), addDays(weekStart(keyOf(new Date(y, m, 0))), 6)]; };
+  const mealMin = (ts) => { const d = new Date(ts); let m = d.getHours() * 60 + d.getMinutes(); if (m < DAY_START_MIN) m += 1440; return m; };
+  const cutMin = () => { const [h, m] = S.settings.cutoff.split(":").map(Number); let v = h * 60 + m; if (v < DAY_START_MIN) v += 1440; return v; };
+  const isLate = (ts) => mealMin(ts) >= cutMin();
+  const clock = (h, m) => `${h % 12 || 12}:${pad(m)}<small>${h < 12 ? "a" : "p"}</small>`;
+  const fmtTime = (ts) => { const d = new Date(ts); return clock(d.getHours(), d.getMinutes()); };
+  const fmtTimePlain = (ts) => new Date(ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).toLowerCase();
+  const fmtCut = () => { const [h, m] = S.settings.cutoff.split(":").map(Number); return { html: clock(h, m), plain: new Date(2000, 0, 1, h, m).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).toLowerCase() }; };
+  const longDate = (k, opts) => fromKey(k).toLocaleDateString("en-US", opts);
+  const fmtN = (n) => Math.round(n).toLocaleString("en-US");
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const scoreCls = (s) => (s >= 7 ? "s-good" : s >= 5 ? "s-ok" : "s-poor");
+  const scoreVar = (s) => (s >= 7 ? "--good" : s >= 5 ? "--ok" : "--poor");
+  const pill = (s) => (s ? `<span class="pill ${scoreCls(s)}" aria-label="Score ${s} of 10">${s}</span>` : "");
+  const ring = (s) => `<div class="ring" style="--p:${s * 10};--c:var(${scoreVar(s)})"><span>${s}</span></div>`;
+  const fmtStamp = (ts) => { if (!ts) return ""; const k = keyOf(new Date(ts)); return (k === keyOf(new Date()) ? "" : longDate(k, { month: "short", day: "numeric" }) + ", ") + fmtTimePlain(ts); };
+
+  // Without an Anthropic key, entries wait until one is added in Settings.
+  const noKey = () => S.engine === "none";
+  const workingLabel = (m) => (m.split ? "Claude is splitting this into meals" : m.kind === "text" ? "Claude is working it out" : "Claude is reading the photo");
+  const mealsOn = (k) => [...S.meals.values()].filter((m) => m.day === k).sort((a, b) => a.ts - b.ts);
+  const pendingOn = (k) => [...S.pending.values()].filter((p) => p.day === k);
+  function dayStats(list) {
+    const done = list.filter((m) => m.est && m.est.is_food !== false);
+    const sum = (f) => done.reduce((a, m) => a + (Number(m.est[f]) || 0), 0);
+    const scores = done.map((m) => m.est.score).filter(Boolean);
+    return {
+      done: done.length, pending: list.filter((m) => !m.est).length, kcal: sum("kcal"), protein: sum("protein_g"),
+      late: list.filter((m) => isLate(m.ts)).length, coffee: done.filter((m) => (m.est.tags || []).includes("coffee")).length,
+      last: list.length ? list[list.length - 1].ts : null,
+      avgScore: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null
+    };
+  }
+
+  let toastT;
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3400); }
+  function banner(msg) { const b = $("#banner"); b.textContent = msg || ""; b.hidden = !msg; }
+
+  /* ---------- rendering ----------
+     The page polls while Claude works, so writes only touch the DOM when the markup really changed:
+     rebuilding unchanged rows reloads their photos and restarts animations, which looks like jitter. */
+  function setHTML(el, html) { if (el._h !== html) { el.innerHTML = html; el._h = html; } }
+  function setRows(list, rows) {
+    const cur = [...list.children];
+    if (cur.length !== rows.length || cur.some((li, i) => li._key !== rows[i].key)) {
+      list.innerHTML = rows.map((r) => r.html).join("");
+      [...list.children].forEach((li, i) => { li._key = rows[i].key; li._h = rows[i].html; });
+      return;
+    }
+    rows.forEach((r, i) => {
+      if (cur[i]._h === r.html) return;
+      const t = document.createElement("template"); t.innerHTML = r.html.trim();
+      const n = t.content.firstElementChild; n._key = r.key; n._h = r.html; cur[i].replaceWith(n);
+    });
+  }
+  function render() {
+    $("#viewDay").hidden = S.view !== "day";
+    $("#viewMonth").hidden = S.view !== "month";
+    $("#tabDay").classList.toggle("on", S.view === "day");
+    $("#tabMonth").classList.toggle("on", S.view === "month");
+    $("#tabDay").setAttribute("aria-selected", S.view === "day");
+    $("#tabMonth").setAttribute("aria-selected", S.view === "month");
+    if (S.view === "day") renderDay(); else renderMonth();
+    if (S.sheet && S.sheet.kind === "meal") refreshMealSheet();
+  }
+
+  function renderDay() {
+    const k = S.day, today = nowDay();
+    const st0 = S.settings;
+    setHTML($("#intro"), S.settingsLoaded && !S.introHidden && !st0.goals && !st0.context
+      ? `<div class="intro"><b>Tell Plate Log about you</b><p>Your goals and how you usually eat make every estimate and report fit you. Two sentences each is plenty.</p>
+         <div class="actions"><button class="btn primary" data-intro="go">Add them</button><button class="btn link" data-intro="later">Later</button></div></div>` : "");
+    const title = k === today ? "Today" : k === addDays(today, -1) ? "Yesterday" : longDate(k, { weekday: "long" });
+    const sameYear = k.slice(0, 4) === today.slice(0, 4);
+    $("#dayTitle").textContent = title;
+    $("#daySub").textContent = longDate(k, { weekday: title === "Today" || title === "Yesterday" ? "long" : undefined, month: "long", day: "numeric", year: sameYear ? undefined : "numeric" });
+    $("#nextDay").disabled = k >= today;
+    $("#toToday").hidden = k === today;
+
+    const ws = weekStart(k);
+    let w = "";
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(ws, i), n = mealsOn(d).length;
+      w += `<button class="wd${d === k ? " sel" : ""}${d === today ? " today" : ""}" data-day="${d}" ${d > today ? "disabled" : ""} aria-label="${esc(longDate(d, { weekday: "long", month: "short", day: "numeric" }))}, ${n} logged">
+        <span class="l">${longDate(d, { weekday: "short" }).slice(0, 2)}</span><span class="n">${fromKey(d).getDate()}</span><span class="dots">${"<i></i>".repeat(Math.min(n, 5))}</span></button>`;
+    }
+    setHTML($("#week"), w);
+
+    const list = mealsOn(k);
+    const items = [...list, ...pendingOn(k)].sort((a, b) => a.ts - b.ts);
+    const st = dayStats(list);
+    const rep = S.reports.get("day-" + k);
+
+    if (items.length) {
+      const flags = [];
+      if (st.late) flags.push(`<span class="chip late">${st.late} after ${fmtCut().plain}</span>`);
+      if (st.coffee) flags.push(`<span class="chip">${st.coffee} coffee</span>`);
+      if (st.pending) flags.push(`<span class="chip">${st.pending} still being read</span>`);
+      setHTML($("#summary"), `<div class="summary">
+          <div class="stat"><b>${st.done ? "~" + fmtN(st.kcal) : "–"}</b><span>kcal</span></div>
+          <div class="stat"><b>${st.done ? "~" + fmtN(st.protein) + "g" : "–"}</b><span>protein</span></div>
+          <div class="stat${st.last && isLate(st.last) ? " late" : ""}"><b>${st.last ? fmtTime(st.last) : "–"}</b><span>last bite</span></div>
+          <div class="stat"><b>${rep ? rep.score + "<small>/10</small>" : "–"}</b><span>day score</span></div>
+        </div>${flags.length ? `<div class="flags">${flags.join("")}</div>` : ""}`);
+    } else setHTML($("#summary"), "");
+
+    const rows = [];
+    let placed = false;
+    const cm = cutMin();
+    for (const it of items) {
+      if (!placed && mealMin(it.ts) >= cm) { rows.push({ key: "cut", html: cutRow(k, true) }); placed = true; }
+      rows.push({ key: it.id, html: entryRow(it) });
+    }
+    if (items.length && !placed) rows.push({ key: "cut", html: cutRow(k, false) });
+    setRows($("#timeline"), rows);
+
+    setHTML($("#dayEmpty"), items.length
+      ? `<div class="catchup"><button class="btn link" data-describe>Forgot something? Describe it</button></div>`
+      : !S.loaded ? `<div class="empty"><b class="pulse">Loading your log</b></div>`
+      : k === today ? `<div class="empty"><b>Nothing logged yet today</b>Snap a photo before you eat, or describe it afterwards.<br><button class="btn ghost" data-describe>Describe what you ate</button></div>`
+      : `<div class="empty"><b>Nothing logged this day</b>Remember what you had? Describe it and it fills in.<br><button class="btn ghost" data-describe>Describe what you ate</button></div>`);
+    setHTML($("#dayReport"), list.length ? dayReportBlock(k, list, rep) : "");
+  }
+
+  function cutRow(k, lateAfter) {
+    const c = fmtCut();
+    const label = lateAfter ? "Kitchen closed" : k === nowDay() && mealMin(Date.now()) < cutMin() ? "Kitchen closes" : "Kitchen closed, nothing after";
+    return `<li class="entry cut" aria-label="${label} at ${c.plain}"><div class="t">${c.html}</div><div class="rail"></div><div class="cutlab">${label}</div></li>`;
+  }
+
+  const TILE = `<div class="tile" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></div>`;
+  function entryRow(m) {
+    const late = isLate(m.ts);
+    if (m.pendingUrl) {
+      return `<li class="entry${late ? " late" : ""}"><div class="t">${fmtTime(m.ts)}</div><div class="rail"></div>
+        <div class="card"><img src="${esc(m.pendingUrl)}" alt="Food photo"><div class="cb"><div class="name muted pulse">${esc(m.stage)}</div></div></div></li>`;
+    }
+    let body;
+    if (m.est && m.status !== "estimating") {
+      const e = m.est;
+      body = `<div class="ctop"><span class="name">${esc(e.name)}</span>${e.is_food === false ? "" : pill(e.score)}</div>
+        ${e.is_food === false ? "" : `<div class="macros">${m.refined ? "" : "~"}${fmtN(e.kcal)} kcal · ${fmtN(e.protein_g)}g protein</div>`}
+        ${m.kind === "text" && m.said ? `<div class="said">“${esc(m.said)}”</div>` : ""}
+        ${m.note ? `<div class="cnote mine">${esc(m.note)}</div>` : ""}
+        ${e.note ? `<div class="cnote">${esc(e.note)}</div>` : ""}
+        ${late ? `<span class="chip late" style="align-self:flex-start">after cutoff</span>` : ""}`;
+    } else if (m.status === "estimating" || m.status === "new") {
+      const away = noKey();
+      body = `<div class="name muted ${away ? "" : "pulse"}">${away ? "Waiting for your API key" : workingLabel(m)}</div>
+        ${m.kind === "text" && m.said ? `<div class="said">“${esc(m.said)}”</div>` : ""}${m.note ? `<div class="cnote mine">${esc(m.note)}</div>` : ""}
+        ${away ? `<div class="waiting">Add your Anthropic key in Settings and this fills in.</div>` : ""}`;
+    } else {
+      body = `<div class="name muted">${m.kind === "text" ? "Couldn't estimate this." : "Couldn't read this photo."}</div>${m.err ? `<div class="waiting">${esc(m.err)}</div>` : ""}${m.note ? `<div class="cnote mine">${esc(m.note)}</div>` : ""}
+        <button class="btn small ghost" data-est="${m.id}">Try again</button>`;
+    }
+    return `<li class="entry${late ? " late" : ""}"><div class="t">${fmtTime(m.ts)}</div><div class="rail"></div>
+      <div class="card" data-open="${m.id}" role="button" tabindex="0">${m.kind === "text" ? TILE : `<img src="${esc(photo("thumb", m.id))}" alt="${esc(m.est ? m.est.name : "Food photo")}" loading="lazy">`}<div class="cb">${body}</div></div></li>`;
+  }
+
+  function reportBody(r, kind, key) {
+    const list = (title, arr, cls) => (arr && arr.length ? `<div><div class="eyebrow">${title}</div><ul class="rlist ${cls}">${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
+    const nextTxt = kind === "day" ? r.tomorrow : r.focus;
+    const busy = S.busy.has(kind + "-" + key) || r.pending;
+    return `<div class="rhead">${ring(r.score)}<div><div class="eyebrow">${kind === "day" ? "Day report" : "Week report"}</div><p class="headline">${esc(r.headline)}</p></div></div>
+      ${list("Went well", kind === "day" ? r.good : r.wins, "good")}${list(kind === "day" ? "Watch" : "Patterns", kind === "day" ? r.watch : r.patterns, "watch")}
+      ${nextTxt ? `<div class="next"><div class="eyebrow">${kind === "day" ? "Tomorrow" : "Next week"}</div><p>${esc(nextTxt)}</p></div>` : ""}
+      <div class="rfoot"><span>${r.by === "nightly" ? "Written overnight" : "Written"} ${esc(fmtStamp(r.generatedAt))}</span>
+      <button class="btn link" data-${kind === "day" ? "dayrep" : "weekrep"}="${key}" ${busy ? "disabled" : ""}>${busy ? "Claude is rewriting…" : "Rewrite"}</button></div>`;
+  }
+
+  function dayReportBlock(k, list, rep) {
+    const busy = S.busy.has("day-" + k);
+    if (rep && rep.headline) {
+      const stale = rep.mealCount !== list.length ? `<div class="kv">You've logged more since this was written.</div>` : "";
+      return `<div class="report">${reportBody(rep, "day", k)}${stale}</div>`;
+    }
+    const pendingN = list.filter((m) => !m.est).length;
+    const msg = busy || (rep && rep.pending) ? `<span class="pulse">Claude is writing the day report</span>`
+      : pendingN ? `${pendingN} ${pendingN > 1 ? "entries are" : "entry is"} still being worked out. You can score the day anyway.`
+      : k === nowDay() ? "Your day score arrives around 10:30 pm. Want it now?" : "No report for this day yet.";
+    return `<div class="report"><div class="cta"><p>${msg}</p><button class="btn primary" data-dayrep="${k}" ${busy || (rep && rep.pending) ? "disabled" : ""}>Score the day</button></div></div>`;
+  }
+
+  function renderMonth() {
+    const mk = S.month, today = nowDay();
+    const [y, m] = mk.split("-").map(Number);
+    $("#monthTitle").textContent = new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long" });
+    $("#nextMonth").disabled = mk >= monthOf(today);
+    const [a, b] = gridRange(mk);
+    let logged = 0, cells = "";
+    for (let k = a; k <= b; k = addDays(k, 1)) {
+      const list = mealsOn(k), inMonth = monthOf(k) === mk;
+      if (inMonth && list.length) logged++;
+      const rep0 = S.reports.get("day-" + k), rep = rep0 && rep0.headline ? rep0 : null;
+      const score = rep ? rep.score : list.length ? dayStats(list).avgScore : null;
+      const shot = list.filter((x) => x.kind !== "text"), ph = shot.length ? shot[shot.length - 1] : null;
+      const cls = ["cell", inMonth ? "" : "out", ph ? "has" : "", k === today ? "today" : "", k > today ? "future" : "", k === S.day ? "sel" : ""].filter(Boolean).join(" ");
+      cells += `<button class="${cls}" data-day="${k}" ${k > today ? "disabled" : ""} aria-label="${esc(longDate(k, { weekday: "long", month: "long", day: "numeric" }))}: ${list.length} logged${score ? ", score " + score : ""}">
+        ${ph ? `<img src="${esc(photo("thumb", ph.id))}" alt="" loading="lazy">` : ""}
+        <span class="dn">${fromKey(k).getDate()}</span>${list.length > 1 ? `<span class="cnt">${list.length}</span>` : ""}
+        ${score ? `<span class="sb" style="background:var(${scoreVar(score)});${rep ? "" : "opacity:.55"}"></span>` : ""}</button>`;
+    }
+    setHTML($("#cal"), cells);
+    $("#monthSub").textContent = `${y} · ${logged} day${logged === 1 ? "" : "s"} logged`;
+
+    let wk = "";
+    for (let ws = a; ws <= b; ws = addDays(ws, 7)) {
+      if (ws > today) continue;
+      let n = 0, daysLogged = 0, kcal = 0, prot = 0;
+      for (let i = 0; i < 7; i++) { const l = mealsOn(addDays(ws, i)); if (l.length) { daysLogged++; n += l.length; const s = dayStats(l); kcal += s.kcal; prot += s.protein; } }
+      const rep = S.reports.get("week-" + ws);
+      if (!n && !rep) continue;
+      const open = S.openWeek === ws, busy = S.busy.has("week-" + ws);
+      const end = addDays(ws, 6);
+      const label = `${longDate(ws, { month: "short", day: "numeric" })} – ${longDate(end, monthOf(ws) === monthOf(end) ? { day: "numeric" } : { month: "short", day: "numeric" })}`;
+      const meta = n ? `${n} logged · ~${fmtN(kcal / daysLogged)} kcal · ~${fmtN(prot / daysLogged)}g protein /day` : "";
+      let inner = "";
+      if (open) inner = rep && rep.headline ? `<div class="report">${reportBody(rep, "week", ws)}</div>`
+        : `<div class="report"><div class="cta"><p>${busy || (rep && rep.pending) ? '<span class="pulse">Claude is writing the week report</span>' : "The week report arrives Sunday night. Want it now?"}</p><button class="btn primary" data-weekrep="${ws}" ${busy ? "disabled" : ""}>Score the week</button></div></div>`;
+      wk += `<div class="wk"><button class="wkrow" data-week="${ws}" aria-expanded="${open}"><span class="wl"><b>${esc(label)}</b><small>${esc(meta)}</small></span>${rep && rep.headline ? pill(rep.score) : `<span class="chip">${open ? "Close" : "Open"}</span>`}</button>${inner}</div>`;
+    }
+    setHTML($("#weeks"), wk || `<div class="empty">Weeks you log show up here with a score.</div>`);
+  }
+
+  /* ---------- sheet ---------- */
+  function openSheet(kind, id) { S.sheet = { kind, id, confirmDel: false }; $("#sheet").hidden = false; if (kind === "meal") buildMealSheet(); else if (kind === "describe") buildDescribe(); else buildSettings(); }
+  async function closeSheet() {
+    if (!S.sheet) return;
+    const sh = S.sheet;
+    if (sh.kind === "meal") await saveMeal(sh.id, false);
+    S.sheet = null; $("#sheet").hidden = true; $("#sheetIn").innerHTML = "";
+  }
+  const toLocalInput = (ts) => { const d = new Date(ts); return `${keyOf(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+  function buildMealSheet() {
+    const m = S.meals.get(S.sheet.id);
+    if (!m) { closeSheet(); return; }
+    $("#sheetIn").innerHTML = `
+      ${m.kind === "text" ? "" : `<img class="sheet-img" src="${esc(photo("mid", m.id))}" alt="${esc(m.est ? m.est.name : "Food photo")}">`}
+      <div class="sb-pad"${m.kind === "text" ? ' style="padding-top:20px"' : ""}>
+        <div id="mInfo"></div>
+        ${m.kind === "text"
+          ? `<div class="field"><label for="mSaid">What you had</label><textarea id="mSaid">${esc(m.said || "")}</textarea><span class="hint">Change it and the estimate updates.</span></div>`
+          : `<div class="field"><label for="mNote">Note</label><textarea id="mNote" placeholder="Half portion, shared it, had seconds…">${esc(m.note || "")}</textarea><span class="hint">Used when the photo is read. Changing it re-reads the photo.</span></div>`}
+        <div class="field"><label for="mTime">Eaten at</label><input id="mTime" type="datetime-local" value="${toLocalInput(m.ts)}"></div>
+        <div class="actions">
+          <button id="mRe" class="btn ghost">${m.kind === "text" ? "Estimate again" : "Read again"}</button>
+          <button id="mDel" class="btn danger">Delete</button>
+          <span class="grow"></span>
+          <button id="mDone" class="btn primary">Done</button>
+        </div>
+      </div>`;
+    refreshMealSheet();
+    $("#mDone").onclick = closeSheet;
+    $("#mDel").onclick = () => deleteMeal(m.id);
+    $("#mRe").onclick = () => saveMeal(m.id, true);
+  }
+
+  function refreshMealSheet() {
+    const m = S.meals.get(S.sheet.id), box = $("#mInfo");
+    if (!m || !box) return;
+    const e = m.est;
+    let html;
+    if (m.status === "estimating" || m.status === "new") html = noKey() ? `<h3>Waiting for your API key</h3><p class="kv" style="margin:6px 0 0">Add your Anthropic key in Settings and this fills in.</p>` : `<h3 class="pulse">${workingLabel(m)}</h3>`;
+    else if (!e) html = m.kind === "text" ? `<h3>Couldn't estimate this</h3><p class="kv" style="margin:6px 0 0">Tap Estimate again.</p>`
+      : `<h3>Couldn't read this photo</h3><p class="kv" style="margin:6px 0 0">Tap Read again, or add a note saying what it is.</p>`;
+    else {
+      html = `<div class="ctop"><h3 style="flex:1">${esc(e.name)}</h3>${e.is_food === false ? "" : pill(e.score)}</div>
+        ${e.items && e.items.length ? `<ul class="items">${e.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+        ${e.is_food === false ? "" : `<div class="mac" style="margin-top:12px">
+          <div><b>${fmtN(e.kcal)}</b><span>kcal</span></div><div><b>${fmtN(e.protein_g)}g</b><span>protein</span></div>
+          <div><b>${fmtN(e.carbs_g)}g</b><span>carbs</span></div><div><b>${fmtN(e.fat_g)}g</b><span>fat</span></div><div><b>${fmtN(e.fiber_g)}g</b><span>fiber</span></div></div>`}
+        ${e.note ? `<p class="cnote" style="margin:10px 0 0">${esc(e.note)}</p>` : ""}
+        ${e.tags && e.tags.length ? `<div class="flags">${e.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
+        ${m.refined ? `<p class="basis">${esc(m.basis || "")}${m.basis ? " " : ""}${m.confidence ? `Confidence: ${esc(m.confidence)}.` : ""}${m.quick && m.quick.kcal ? ` First guess was ${fmtN(m.quick.kcal)} kcal.` : ""}</p>
+          ${m.sources && m.sources.length ? `<ul class="srcs">${m.sources.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join("")}</ul>` : ""}`
+          : `<p class="basis">Rough first estimate. Claude is checking it against nutrition data.</p>`}`;
+    }
+    if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
+    const del = $("#mDel");
+    if (del) del.textContent = S.sheet.confirmDel ? "Tap again to delete" : "Delete";
+  }
+
+  async function saveMeal(id, reread) {
+    const m = S.meals.get(id), noteEl = $("#mNote"), saidEl = $("#mSaid"), timeEl = $("#mTime");
+    if (!m || (!noteEl && !saidEl)) return;
+    const body = { id };
+    if (noteEl) { const note = noteEl.value.trim().slice(0, 300); if (note !== (m.note || "")) body.note = note; }
+    if (saidEl) { const said = saidEl.value.trim().slice(0, 300); if (said && said !== (m.said || "")) body.said = said; }
+    if (timeEl && timeEl.value) { const ts = new Date(timeEl.value).getTime(); if (Number.isFinite(ts) && Math.abs(ts - m.ts) >= 60000) body.ts = ts; }
+    if (reread) body.reestimate = true;
+    if (Object.keys(body).length === 1) return;
+    try {
+      const r = await api("api/meal", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      S.meals.set(id, r.meal);
+      if (r.meal.status === "estimating") { S.seenEstimating.set(id, Date.now()); poll(); }
+      if (r.meal.day !== S.day && body.ts) { S.day = r.meal.day; ensureRange(); }
+      render();
+    } catch (e) { toast("Couldn't save your changes. Try again."); }
+  }
+
+  // Describe what you ate: one box, any amount of text; the server splits it into timed meals.
+  function buildDescribe() {
+    const today = nowDay(), yday = addDays(today, -1);
+    const days = [today, yday];
+    if (S.day < yday && S.day >= addDays(today, -7)) days.push(S.day);
+    if (!S.sheet.day) S.sheet.day = days.includes(S.day) ? S.day : today;
+    const lab = (d) => (d === today ? "Today" : d === yday ? "Yesterday" : longDate(d, { weekday: "short", month: "short", day: "numeric" }));
+    $("#sheetIn").innerHTML = `<div class="sb-pad" style="padding-top:20px">
+      <h3>What did you eat?</h3>
+      <div class="seg" id="dDays" role="group" aria-label="Which day">${days.map((d) => `<button type="button" data-dday="${d}" class="${d === S.sheet.day ? "on" : ""}" aria-pressed="${d === S.sheet.day}">${esc(lab(d))}</button>`).join("")}</div>
+      <div class="field"><label for="dText">In your own words</label>
+        <textarea id="dText" class="dtext" placeholder="Oatmeal with banana for breakfast, a chicken burrito around 1, chips at 4">${esc(S.draft || "")}</textarea>
+        <span class="hint">Type it or tap the mic on your keyboard. A whole day at once is fine; it gets split into meals with rough times.</span></div>
+      <div class="actions"><button id="dCancel" class="btn ghost">Cancel</button><span class="grow"></span><button id="dGo" class="btn primary">Add</button></div>
+    </div>`;
+    const ta = $("#dText");
+    ta.oninput = () => { S.draft = ta.value; };
+    $("#dDays").onclick = (e) => {
+      const b = e.target.closest("[data-dday]"); if (!b) return;
+      S.sheet.day = b.dataset.dday;
+      $("#dDays").querySelectorAll("button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+    };
+    $("#dCancel").onclick = closeSheet;
+    $("#dGo").onclick = submitDescribe;
+    try { ta.focus(); } catch (e) {}
+  }
+  async function submitDescribe() {
+    const ta = $("#dText"), go = $("#dGo"), said = ta.value.trim();
+    if (!said) { ta.focus(); return; }
+    go.disabled = true; go.textContent = "Adding…"; ta.disabled = true;
+    try {
+      const r = await api("api/describe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: said, day: S.sheet.day }) });
+      if (!r.meals.length) { toast("Couldn't add that. Try again."); return; }
+      S.draft = "";
+      S.sheet = null; $("#sheet").hidden = true; $("#sheetIn").innerHTML = "";
+      for (const m of r.meals) S.meals.set(m.id, m);
+      const first = r.meals[0].day;
+      S.view = "day"; S.day = first; S.followToday = first === nowDay();
+      for (const m of r.meals) S.seenEstimating.set(m.id, Date.now());
+      ensureRange(true); render(); window.scrollTo({ top: 0 });
+      toast("Got it. Claude is splitting it into meals.");
+    } catch (e) { toast("Couldn't add that right now. Your words are still here; try again in a minute."); }
+    finally { const g = $("#dGo"), t = $("#dText"); if (g) { g.disabled = false; g.textContent = "Add"; } if (t) t.disabled = false; }
+  }
+
+  async function deleteMeal(id) {
+    if (!S.sheet.confirmDel) { S.sheet.confirmDel = true; refreshMealSheet(); setTimeout(() => { if (S.sheet && S.sheet.id === id) { S.sheet.confirmDel = false; refreshMealSheet(); } }, 3500); return; }
+    S.sheet = null; $("#sheet").hidden = true; $("#sheetIn").innerHTML = "";
+    try { await api("api/meal?id=" + encodeURIComponent(id), { method: "DELETE" }); S.meals.delete(id); render(); toast("Deleted"); }
+    catch (e) { toast("Couldn't delete that entry. Try again."); }
+  }
+
+  /* ---------- settings + notifications ---------- */
+  const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const pushOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  let reg = null, pushOn = false;
+  const b64 = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
+  async function currentSub() { try { return reg ? await reg.pushManager.getSubscription() : null; } catch (e) { return null; } }
+  async function sendSub(sub) { await api("api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub) }); }
+  async function refreshPush() { const sub = await currentSub(); pushOn = !!(sub && pushOK && Notification.permission === "granted"); }
+  function pushState() {
+    if (ios && !standalone) return { text: "To get your nightly score as a notification, add this to your Home Screen: tap Share, then Add to Home Screen, and open it from the new icon.", btn: false };
+    if (!pushOK) return { text: "This browser can't show notifications.", btn: false };
+    if (pushOn) return { text: "This phone gets your day score around 10:30 pm.", btn: false, test: true };
+    if (Notification.permission === "denied") return { text: "Notifications are off for Plate Log. Turn them on in Settings, then Notifications, then Plate Log.", btn: false };
+    return { text: "Get your day score as a notification around 10:30 pm.", btn: true };
+  }
+
+  const deviceTZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } })();
+  const myLink = () => location.origin + BASE;
+  async function copyText(t, done) {
+    try { await navigator.clipboard.writeText(t); toast(done); }
+    catch (e) { const box = $("#linkBox"); if (box) { box.hidden = false; box.select(); } toast("Select the link and copy it."); }
+  }
+
+  async function buildSettings() {
+    await refreshPush();
+    const p = pushState(), s = S.settings;
+    const tzOff = deviceTZ && s.tz && deviceTZ !== s.tz;
+    const models = S.models.length ? S.models : [{ id: s.model, label: s.model }];
+    $("#sheetIn").innerHTML = `<div class="sb-pad" style="padding-top:20px">
+      <h3>Goals & settings</h3>
+      <div class="field"><label for="setGoals">Your goals</label><textarea id="setGoals" style="min-height:110px" placeholder="Enough protein to build muscle, more vegetables, nothing after 8 pm…">${esc(s.goals)}</textarea><span class="hint">Every estimate and report is judged against this.</span></div>
+      <div class="field"><label for="setCtx">About how you eat</label><textarea id="setCtx" style="min-height:96px" placeholder="Vegetarian. Lunch is usually from the office cafeteria; dinners are home-cooked or takeout. Oat milk in coffee.">${esc(s.context || "")}</textarea><span class="hint">Claude uses this to work out what's in your meals: where they usually come from, what you don't eat, your usual milk.</span></div>
+      <div class="field"><label for="setCut">Kitchen closes at</label><input id="setCut" type="time" value="${esc(s.cutoff)}"><span class="hint">Food after this time is flagged. Days run 4 am to 4 am, so a 1 am snack counts toward the night before.</span></div>
+      <div class="field"><label for="setModel">Claude model</label><select id="setModel" class="sel">${models.map((m) => `<option value="${esc(m.id)}" ${m.id === s.model ? "selected" : ""}>${esc(m.label)}${m.note ? " (" + esc(m.note) + ")" : ""}</option>`).join("")}</select></div>
+      <div class="field"><span class="lab">Time zone</span><span class="kv">${esc(s.tz || "Not set")}${tzOff ? `. This phone is on ${esc(deviceTZ)}.` : ""}</span>
+        ${tzOff ? `<div class="actions"><button id="tzUse" class="btn ghost">Use ${esc(deviceTZ)}</button></div>` : ""}</div>
+      <div class="field"><span class="lab">Anthropic API key</span>
+        ${S.keyHint ? `<span class="kv">Claude runs on your key ending ${esc(S.keyHint.replace("…", ""))}. Entries fill in within about half a minute.</span>` : `<span class="kv">No key yet, so nothing gets estimated. Paste one below.</span>`}
+        ${S.keyFromSecret ? `<span class="hint">Set as a secret on your Worker; change it in Cloudflare.</span>` : `<input id="setKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${S.keyHint ? "Paste a new key to replace it" : "sk-ant-…"}">
+          <span class="hint">From console.anthropic.com, under API keys. It's checked, kept on your own Plate Log server and never shown again.</span>`}</div>
+      <div class="field"><span class="lab">Phone shortcut</span>
+        <span class="kv">Log from your Lock Screen, Action Button or Back Tap without opening the app: snap a photo or say what you ate. When Shortcuts asks for your Plate Log link, paste it.</span>
+        <div class="actions"><button id="copyLink" class="btn ghost">Copy your link</button><a class="btn ghost" href="plate-log.shortcut" target="_blank" rel="noopener">Get the shortcut</a></div>
+        <input id="linkBox" class="linkbox" readonly value="${esc(myLink())}" hidden></div>
+      <div class="field"><span class="lab">Nightly score</span><span class="kv">${esc(p.text)}</span>
+        <div class="actions">${p.btn ? `<button id="pushOn" class="btn ghost">Turn on</button>` : ""}${p.test ? `<button id="pushTest" class="btn ghost">Send a test</button>` : ""}</div></div>
+      <div class="field"><span class="lab">Your data</span><span class="kv" id="usage">Checking storage…</span>
+        <div class="actions"><a class="btn ghost" href="api/export?download=1" target="_blank" rel="noopener">Download everything (JSON)</a></div></div>
+      <div class="actions"><button id="setCancel" class="btn ghost">Cancel</button><span class="grow"></span><button id="setSave" class="btn primary">Save</button></div>
+    </div>`;
+    $("#copyLink").onclick = () => copyText(myLink(), "Link copied. Paste it when Shortcuts asks.");
+    const tzUse = $("#tzUse");
+    if (tzUse) tzUse.onclick = async () => {
+      try { const r = await api("api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ tz: deviceTZ }) }); S.settings = r.settings; toast("Time zone updated"); buildSettings(); }
+      catch (e) { toast("Couldn't change the time zone."); }
+    };
+    $("#setCancel").onclick = closeSheet;
+    $("#setSave").onclick = async () => {
+      const keyEl = $("#setKey"), pasted = keyEl ? keyEl.value.trim() : "", save = $("#setSave");
+      save.disabled = true;
+      try {
+        if (pasted) {
+          try { const r = await api("api/key", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: pasted }) }); S.engine = r.engine; S.keyHint = r.keyHint; }
+          catch (e) { toast((e.body && e.body.error) || "Couldn't save the key. Try again."); return; }
+        }
+        const body = { goals: $("#setGoals").value.trim().slice(0, 1500), context: $("#setCtx").value.trim().slice(0, 1500), cutoff: $("#setCut").value || "20:00", model: $("#setModel").value };
+        try { const r = await api("api/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); S.settings = r.settings; toast(pasted ? "Saved. Claude runs on the new key." : "Saved"); closeSheet(); render(); ensureRange(true); }
+        catch (e) { toast("Couldn't save. Try again."); }
+      } finally { const b = $("#setSave"); if (b) b.disabled = false; }
+    };
+    const on = $("#pushOn");
+    if (on) on.onclick = async () => {
+      on.disabled = true; on.textContent = "Turning on…";
+      try {
+        if ((await Notification.requestPermission()) === "granted") {
+          reg = reg || (await navigator.serviceWorker.ready);
+          const { key } = await api("api/push/key");
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+          await sendSub(sub); toast("Notifications are on.");
+        }
+      } catch (e) { toast("Couldn't turn on notifications. Try again."); }
+      buildSettings();
+    };
+    const test = $("#pushTest");
+    if (test) test.onclick = async () => { test.disabled = true; try { const sub = await currentSub(); if (sub) await sendSub(sub); await api("api/push/test", { method: "POST" }); toast("Test sent. It should show up in a few seconds."); } catch (e) { toast("Couldn't send the test."); } test.disabled = false; };
+    try {
+      const st = await api("api/stats");
+      const mb = (st.bytes / 1048576).toFixed(st.bytes < 10485760 ? 1 : 0);
+      const model = (S.models.find((m) => m.id === S.settings.model) || {}).label || "Claude";
+      const el = $("#usage");
+      if (el) el.textContent = `${st.meals} ${st.meals === 1 ? "entry" : "entries"} (${st.checked} checked against nutrition data), ${st.foods} ${st.foods === 1 ? "food" : "foods"} in your reference library, ${mb} MB of photos. It all lives in your own Cloudflare account; estimates come from ${model} with web search, on your API key.`;
+    } catch (e) { const el = $("#usage"); if (el) el.textContent = ""; }
+  }
+
+  /* ---------- photos ---------- */
+  async function decode(file) {
+    try { const bm = await createImageBitmap(file, { imageOrientation: "from-image" }); return { img: bm, w: bm.width, h: bm.height, done: () => bm.close && bm.close() }; } catch (e) {}
+    const url = URL.createObjectURL(file);
+    const img = new Image(); img.src = url; await img.decode();
+    return { img, w: img.naturalWidth, h: img.naturalHeight, done: () => URL.revokeObjectURL(url) };
+  }
+  function toJpeg(src, max, q) {
+    const s = Math.min(1, max / Math.max(src.w, src.h));
+    const w = Math.max(1, Math.round(src.w * s)), h = Math.max(1, Math.round(src.h * s));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(src.img, 0, 0, w, h);
+    return new Promise((res, rej) => c.toBlob((b) => (b ? res({ blob: b, w, h }) : rej(new Error("encode"))), "image/jpeg", q));
+  }
+  async function exifTime(file) {
+    try {
+      if (!/jpe?g/i.test(file.type)) return null;
+      const v = new DataView(await file.slice(0, 196608).arrayBuffer());
+      if (v.getUint16(0) !== 0xffd8) return null;
+      let off = 2;
+      while (off + 4 < v.byteLength) {
+        const marker = v.getUint16(off), len = v.getUint16(off + 2);
+        if (marker === 0xffe1 && v.getUint32(off + 4) === 0x45786966) {
+          const t = off + 10, le = v.getUint16(t) === 0x4949;
+          const g16 = (o) => v.getUint16(t + o, le), g32 = (o) => v.getUint32(t + o, le);
+          const find = (ifd, tag) => { const n = g16(ifd); for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (g16(e) === tag) return e; } return -1; };
+          const rd = (e) => { const n = g32(e + 4), o = g32(e + 8); let s = ""; for (let i = 0; i < n - 1; i++) s += String.fromCharCode(v.getUint8(t + o + i)); return s; };
+          const ifd0 = g32(4); let s = null;
+          const p = find(ifd0, 0x8769);
+          if (p >= 0) { const d = find(g32(p + 8), 0x9003); if (d >= 0) s = rd(d); }
+          if (!s) { const d = find(ifd0, 0x0132); if (d >= 0) s = rd(d); }
+          const mm = s && s.match(/(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+          if (!mm) return null;
+          const ts = new Date(+mm[1], +mm[2] - 1, +mm[3], +mm[4], +mm[5], +mm[6]).getTime();
+          return ts > 0 && ts <= Date.now() + 60000 ? ts : null;
+        }
+        if ((marker & 0xff00) !== 0xff00) break;
+        off += 2 + len;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function onFiles(files, viaCamera) {
+    if (!files || !files.length) return;
+    let first = true;
+    for (const f of files) {
+      const tmp = "p" + Date.now() + Math.random().toString(36).slice(2, 6);
+      const ts = (!viaCamera && (await exifTime(f))) || Date.now();
+      const day = foodDay(ts);
+      const url = URL.createObjectURL(f);
+      S.pending.set(tmp, { id: tmp, ts, day, pendingUrl: url, stage: "Saving photo" });
+      if (first) { S.view = "day"; S.day = day; S.followToday = day === nowDay(); ensureRange(); first = false; }
+      render();
+      try {
+        const src = await decode(f);
+        const [full, mid, thumb] = [await toJpeg(src, 2048, 0.85), await toJpeg(src, 1024, 0.8), await toJpeg(src, 400, 0.72)];
+        src.done();
+        const fd = new FormData();
+        fd.append("full", full.blob, "full.jpg"); fd.append("mid", mid.blob, "mid.jpg"); fd.append("thumb", thumb.blob, "thumb.jpg");
+        fd.append("ts", String(ts)); fd.append("source", viaCamera ? "camera" : "library"); fd.append("w", String(full.w)); fd.append("h", String(full.h));
+        const r = await api("api/meals", { method: "POST", body: fd });
+        S.meals.set(r.meal.id, r.meal); S.seenEstimating.set(r.meal.id, Date.now());
+        if (files.length === 1) toast("Saved");
+      } catch (e) {
+        toast(e && e.status === 413 ? "That photo is too large to save." : "Couldn't save that photo. Check your connection and try again.");
+      } finally { S.pending.delete(tmp); setTimeout(() => URL.revokeObjectURL(url), 5000); render(); poll(); }
+    }
+    if (files.length > 1) toast(`${files.length} photos saved`);
+  }
+
+  // Photos logged from the iPhone shortcut arrive without a thumbnail; make one here so the month view stays light.
+  const thumbing = new Set();
+  async function backfillThumbs() {
+    for (const m of [...S.meals.values()]) {
+      if (!m.needsThumb || thumbing.has(m.id)) continue;
+      thumbing.add(m.id);
+      try {
+        const r = await fetch(photo("full", m.id), { cache: "no-store" });
+        if (!r.ok) continue;
+        const src = await decode(await r.blob());
+        const t = await toJpeg(src, 400, 0.72); src.done();
+        await fetch(BASE + "api/thumb?id=" + encodeURIComponent(m.id), { method: "PUT", body: t.blob });
+        m.needsThumb = false;
+      } catch (e) {}
+    }
+  }
+
+  /* ---------- reports ---------- */
+  async function writeReport(kind, date) {
+    const key = kind + "-" + (kind === "week" ? weekStart(date) : date);
+    if (S.busy.has(key)) return;
+    S.busy.add(key); render();
+    try { const r = await api("api/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, date }) }); S.reports.set(r.report.id, r.report); poll(); }
+    catch (e) { toast(e && e.status === 404 ? "Nothing logged yet." : "Couldn't write the report. Try again in a minute."); }
+    finally { S.busy.delete(key); render(); }
+  }
+
+  /* ---------- loading ---------- */
+  async function ensureRange(force) {
+    const [a, b] = gridRange(S.view === "month" ? S.month : monthOf(S.day));
+    if (!force && S.range && S.range[0] === a && S.range[1] === b) return;
+    const seq = ++S.loadSeq;
+    if (!S.range || S.range[0] !== a) { S.loaded = false; render(); }
+    try {
+      const [m, r] = await Promise.all([api(`api/meals?from=${a}&to=${b}`), api(`api/reports?from=${a}&to=${b}`)]);
+      if (seq !== S.loadSeq) return;
+      S.meals = new Map(m.meals.map((x) => [x.id, x])); S.reports = new Map(r.reports.map((x) => [x.id, x]));
+      S.range = [a, b]; S.loaded = true; banner(""); S.engine = m.engine || S.engine;
+      for (const x of m.meals) if ((x.status === "estimating" || x.status === "new") && !S.seenEstimating.has(x.id)) S.seenEstimating.set(x.id, Date.now());
+      render(); poll(); backfillThumbs();
+    } catch (e) {
+      if (seq !== S.loadSeq) return;
+      S.loaded = true; render();
+      banner(e && e.status ? "Your log couldn't load. Pull down or reopen to try again." : "You're offline. Your log will show when the connection is back.");
+    }
+  }
+  // While a photo is being read, check back every few seconds.
+  function poll() {
+    clearTimeout(S.pollTimer);
+    const waiting = [...S.meals.values()].some((m) => m.status === "estimating" || m.status === "new") || [...S.reports.values()].some((r) => r.pending);
+    if (!waiting) return;
+    S.pollTimer = setTimeout(() => { if (document.visibilityState === "visible") ensureRange(true); else poll(); }, 5000);
+  }
+
+  /* ---------- events ---------- */
+  function go(view, day) {
+    if (day) { S.day = day; S.followToday = day === nowDay(); }
+    S.view = view;
+    ensureRange(); render(); window.scrollTo({ top: 0 });
+  }
+  $("#tabDay").onclick = () => go("day");
+  $("#tabMonth").onclick = () => { S.month = monthOf(S.day); go("month"); };
+  $("#prevDay").onclick = () => go("day", addDays(S.day, -1));
+  $("#nextDay").onclick = () => { const n = addDays(S.day, 1); if (n <= nowDay()) go("day", n); };
+  $("#prevMonth").onclick = () => { S.month = addMonths(S.month, -1); S.openWeek = null; ensureRange(); render(); };
+  $("#nextMonth").onclick = () => { const n = addMonths(S.month, 1); if (n <= monthOf(nowDay())) { S.month = n; S.openWeek = null; ensureRange(); render(); } };
+  $("#toToday").onclick = () => go("day", nowDay());
+  $("#describeBtn").onclick = () => openSheet("describe");
+  $("#gear").onclick = () => openSheet("settings");
+  $("#cam").onchange = (e) => { const f = e.target.files; onFiles(f && [...f], true); e.target.value = ""; };
+  $("#lib").onchange = (e) => { const f = e.target.files; onFiles(f && [...f], false); e.target.value = ""; };
+  $("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && S.sheet) closeSheet();
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-open]")) { e.preventDefault(); openSheet("meal", e.target.dataset.open); }
+  });
+  document.addEventListener("click", async (e) => {
+    const t = e.target.closest("button,[data-open]");
+    if (!t || t.closest("#sheet")) return;
+    if (t.dataset.est) {
+      e.stopPropagation();
+      try { const r = await api("api/meal", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.dataset.est, reestimate: true }) }); S.meals.set(r.meal.id, r.meal); S.seenEstimating.set(r.meal.id, Date.now()); render(); poll(); }
+      catch (err) { toast("Couldn't start. Try again."); }
+      return;
+    }
+    if ("describe" in t.dataset) return openSheet("describe");
+    if (t.dataset.intro) { if (t.dataset.intro === "later") { S.introHidden = true; render(); return; } return openSheet("settings"); }
+    if (t.dataset.dayrep) return writeReport("day", t.dataset.dayrep);
+    if (t.dataset.weekrep) return writeReport("week", t.dataset.weekrep);
+    if (t.dataset.week) { S.openWeek = S.openWeek === t.dataset.week ? null : t.dataset.week; render(); return; }
+    if (t.dataset.day && !t.disabled) return go("day", t.dataset.day);
+    if (t.dataset.open) return openSheet("meal", t.dataset.open);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    if (S.followToday && S.day !== nowDay()) S.day = nowDay();
+    ensureRange(true);
+  });
+  setInterval(() => { if (document.visibilityState === "visible" && !S.sheet) ensureRange(true); }, 60000);
+
+  /* ---------- start ---------- */
+  S.day = nowDay(); S.month = monthOf(S.day);
+  render();
+  api("api/settings").then((r) => { S.settings = r.settings; S.engine = r.engine; S.keyHint = r.keyHint; S.keyFromSecret = r.keyFromSecret; S.models = r.models || []; S.settingsLoaded = true; render(); }).catch(() => {});
+  ensureRange(true);
+  (async () => {
+    if (!pushOK) return;
+    try { reg = await navigator.serviceWorker.register(BASE + "sw.js", { scope: BASE }); } catch (e) { reg = null; }
+    const sub = await currentSub(); if (sub && Notification.permission === "granted") { try { await sendSub(sub); } catch (e) {} }
+  })();
+})();
+</script>
+</body>
+</html>

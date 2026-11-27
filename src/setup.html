@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Plate Log setup</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Plate Log setup page: one card. Before setup it takes an Anthropic API key and hands back the private app link;
+   after setup the same key brings the link back. */
+:root{
+  --bg:#F1F3EF; --surface:#FFFFFF; --ink:#141915; --muted:#636C63; --line:#DADFD6; --chip:#E6EAE3;
+  --accent:#2F55E4; --poor:#C8412F; --good:#1F8A53;
+  --font-display:"Bricolage Grotesque","Inter",system-ui,-apple-system,sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0E110F; --surface:#181C19; --ink:#E8ECE6; --muted:#939C92; --line:#2A302B; --chip:#222723;
+  --accent:#87A0FF; --poor:#F0705D; --good:#4BC284; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:520px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:calc(28px + env(safe-area-inset-top,0px)) calc(40px + env(safe-area-inset-bottom,0px))}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:700;font-size:19px}
+.brand img{width:34px;height:34px;border-radius:9px}
+.card{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px 20px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-family:var(--font-display);font-weight:700;font-size:28px;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+a{color:var(--accent)}
+label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:6px}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{font:inherit;font-weight:600;font-size:15px;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;background:var(--ink);color:var(--bg)}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.err{color:var(--poor);font-size:14px}
+.link{font-family:var(--font-mono);font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere;user-select:all}
+.qr{align-self:center;width:200px;max-width:100%;background:#fff;padding:10px;border-radius:12px}
+.qr svg{display:block;width:100%;height:auto}
+ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.note{background:var(--chip);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--muted)}
+.foot{margin-top:16px;font-size:12.5px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><img src="/icon.png" alt=""><span>Plate Log</span></div>
+
+  <section class="card" id="ask">
+    <h1 id="askTitle">Set up your Plate Log</h1>
+    <p id="askLead" class="muted">Plate Log uses Claude to work out what you ate and to write your day and week reports, on your own Anthropic API key. Paste it here and you'll get your private link.</p>
+    <form id="form" class="field" novalidate>
+      <label for="key">Anthropic API key</label>
+      <input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…" required>
+      <span id="keyHint" class="small muted">Make one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>, under API keys. It's checked, then kept on your own Plate Log server. You pay Anthropic for what Plate Log uses.</span>
+      <div class="row" style="margin-top:6px"><button id="go" class="btn" type="submit">Make my link</button></div>
+      <p id="err" class="err" role="alert" hidden></p>
+    </form>
+  </section>
+
+  <section class="card" id="done" hidden>
+    <h1 id="doneTitle">You're set</h1>
+    <div class="field">
+      <label>Your private link</label>
+      <div id="link" class="link"></div>
+      <div class="row"><button id="copy" class="btn ghost" type="button">Copy link</button><a id="open" class="btn ghost" style="text-decoration:none" href="#">Open it</a></div>
+    </div>
+    <div id="qr" class="qr" aria-label="QR code of your link" hidden></div>
+    <ol>
+      <li>On your iPhone, open the link in Safari. Scanning the code with the camera is quickest.</li>
+      <li>Tap Share, then <b>Add to Home Screen</b>, and open Plate Log from the new icon.</li>
+      <li>Open settings (top right) to add your goals and how you usually eat, turn on the nightly score, and get the shortcut for logging from your Lock Screen.</li>
+    </ol>
+    <p class="note">Keep the link to yourself: anyone who has it can see and add to your log. If you lose it, come back to this page and paste the same API key.</p>
+  </section>
+
+  <p class="foot">Your photos, meals and reports stay in your own Cloudflare account.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+(() => {
+  "use strict";
+  const MODE = "__MODE__"; // "setup" before the first link is made, "recover" after
+  const $ = (s) => document.querySelector(s);
+  if (MODE === "recover") {
+    $("#askTitle").textContent = "This Plate Log is set up";
+    $("#askLead").textContent = "Lost your link? Paste the Anthropic API key this Plate Log uses and you'll get it back.";
+    $("#keyHint").textContent = "The key you used at setup, or the one you last saved in Plate Log's settings.";
+    $("#go").textContent = "Show my link";
+  }
+  function show(link) {
+    $("#ask").hidden = true; $("#done").hidden = false;
+    $("#doneTitle").textContent = MODE === "recover" ? "Here's your link" : "You're set";
+    $("#link").textContent = link; $("#open").href = link;
+    try {
+      const q = qrcode(0, "M"); q.addData(link); q.make();
+      $("#qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $("#qr").hidden = false;
+    } catch (e) {}
+  }
+  $("#copy").onclick = async () => {
+    const t = $("#link").textContent;
+    try { await navigator.clipboard.writeText(t); $("#copy").textContent = "Copied"; setTimeout(() => ($("#copy").textContent = "Copy link"), 2000); }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($("#link")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  };
+  $("#form").onsubmit = async (e) => {
+    e.preventDefault();
+    const key = $("#key").value.trim(), err = $("#err"), go = $("#go");
+    if (!key) { $("#key").focus(); return; }
+    err.hidden = true; go.disabled = true; const label = go.textContent; go.textContent = "Checking…";
+    try {
+      let tz = "UTC"; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (x) {}
+      const r = await fetch(MODE === "recover" ? "/api/recover" : "/api/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, tz }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.link) throw new Error(j.error || "Something went wrong. Try again in a minute.");
+      $("#key").value = "";
+      show(j.link);
+    } catch (x) { err.textContent = x.message; err.hidden = false; }
+    finally { go.disabled = false; go.textContent = label; }
+  };
+})();
+</script>
+</body>
+</html>

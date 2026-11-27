@@ -1,0 +1,48 @@
+# Plate Log. The Deploy to Cloudflare button (or `npx wrangler deploy`) creates the database, photo bucket and queue below
+# in your own account and fills in their IDs; you don't need to edit anything here.
+name = "plate-log"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+# Meals, reports, settings and your reference library of foods.
+[[d1_databases]]
+binding = "DB"
+database_name = "plate-log"
+
+# Food photos.
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "plate-log-photos"
+
+# Claude jobs: one per entry or report, run in the background by this same Worker.
+[[queues.producers]]
+binding = "JOBS"
+queue = "plate-log-jobs"
+
+[[queues.consumers]]
+queue = "plate-log-jobs"
+max_batch_size = 4
+max_batch_timeout = 1
+max_retries = 3
+
+# Every 10 minutes: the 10:30 pm day report and anything stuck waiting.
+[triggers]
+crons = ["*/10 * * * *"]
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = false
+
+[[rules]]
+type = "Data"
+globs = ["**/*.png", "**/*.shortcut"]
+fallthrough = false
+
+[observability]
+enabled = true
+
+# Optional: Cloudflare Images shrinks very large photos and converts HEIC ones. Plate Log works without it.
+# [images]
+# binding = "IMAGES"

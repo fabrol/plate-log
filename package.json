@@ -1,0 +1,22 @@
+{
+  "name": "plate-log",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A photo food log for your phone. Claude works out what you ate and writes day and week reports. Runs in your own Cloudflare account on your own Anthropic API key.",
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node test/e2e.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.150.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DB": { "description": "Your meals, reports and settings (a D1 database)." },
+      "PHOTOS": { "description": "Your food photos (an R2 bucket). If Cloudflare asks, turn on R2 first: it's free for the first 10 GB." },
+      "JOBS": { "description": "Runs Claude for each entry in the background (a Queue)." }
+    }
+  }
+}
